@@ -12,7 +12,6 @@ class StateMachine:
         self.curr_state: State = State.MENU
         self.active_task: Task | None = None
         self.active_tasks: list[Task] | None = []
-        
         self._state_handlers: dict[State, Callable[[], Choice | None]] = {
             State.MENU: self.menu_state,
             State.TASK: self.task_state,
@@ -24,17 +23,17 @@ class StateMachine:
 
     def _initialize(self):
         self.curr_state = State.MENU
-        self.active_task = get_top_task()
-        self.active_tasks = get_top_tasks()
+        self._reset_tasks()
 
     def run(self):
-          self._initialize()
-          while self.curr_state != State.EXIT:
-              choice = self._state_handlers[self.curr_state]()
-              if choice is not None:
-                  self._set_state(CHOICE_TO_STATE[choice])
-          print("Goodbye")
-          sys.exit()
+        self._initialize()
+        while self.curr_state != State.EXIT:
+            choice = self._state_handlers[self.curr_state]()
+            if choice is not None:
+                self._set_state(CHOICE_TO_STATE[choice])
+            clear_screen()
+            print("Goodbye")
+            sys.exit()
 
     def menu_state(self) -> Choice | None:
         clear_screen()
@@ -44,11 +43,10 @@ class StateMachine:
         return choice
 
     def task_state(self) -> Choice | None:
+        self._reset_tasks()
         clear_screen()
         print("TASK")
         print_task(self.active_task)
-        self.active_task = get_top_task()
-        self.active_tasks = get_top_tasks()
         if self.active_task:
             return prompt_choices(TASK_CHOICES, print_choices)
         else:
@@ -87,13 +85,11 @@ class StateMachine:
             return None
         else:
             clear_screen()
-            self.active_task = get_top_task()
-            self.active_tasks = get_top_tasks()
+            self._reset_tasks()
             return prompt_choices(TASKS_CHOICES, print_choices)
 
     def tasks_state(self) -> Choice | None:
-        if self.active_tasks == []:
-            self.active_tasks = get_top_tasks()
+        self._reset_tasks()
         clear_screen()
         print("TOP TASKS")
         print_tasks(self.active_tasks)
