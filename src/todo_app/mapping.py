@@ -1,4 +1,5 @@
 from .enums import Choice, Priority
+from .enums import Choice, Priority, State
 
 PRIO_MAPPING = {
     "Low": Priority.LOW,
@@ -10,6 +11,16 @@ FIELD_LABELS: dict[str, str] = {
     "desc": "Description:",
     "deadline": "Deadline:",
     "priority": "Priority:",
+}
+
+CHOICE_TO_STATE: dict[Choice, State] = {
+  Choice.DELETE_TASK: State.DELETE_TASK,
+  Choice.SHOW_TASK: State.TASK,
+  Choice.CREATE_TASK: State.CREATE_TASK,
+  Choice.UPDATE_TASK: State.UPDATE_TASK,
+  Choice.SHOW_TOP_THREE: State.TASKS,
+  Choice.GO_TO_MENU: State.MENU,
+  Choice.EXIT: State.EXIT,
 }
 
 CHOICES: dict[str, Choice] = {

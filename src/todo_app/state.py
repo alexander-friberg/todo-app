@@ -5,45 +5,36 @@ from .storage import delete_task, get_top_task, get_top_tasks, add_task, update_
 from .enums import Choice, State
 from .models import Task
 from .mapping import TASKS_CHOICES, TASK_CHOICES, MENU_CHOICES, PRIO_MAPPING, select_choices
+from .mapping import TASKS_CHOICES, TASK_CHOICES, MENU_CHOICES, PRIO_MAPPING, select_choices, CHOICE_TO_STATE
 
 class StateMachine:
     def __init__(self) -> None:
         self.curr_state: State = State.MENU
         self.active_task: Task | None = None
         self.active_tasks: list[Task] | None = []
+        
+        self._state_handlers: dict[State, Callable[[], Choice | None]] = {
+            State.MENU: self.menu_state,
+            State.TASK: self.task_state,
+            State.TASKS: self.tasks_state,
+            State.CREATE_TASK: self.create_or_update_task_state,
+            State.UPDATE_TASK: lambda: self.create_or_update_task_state(self.active_task),
+            State.DELETE_TASK: lambda: self.delete_task_state(self.active_task)
+        }
 
     def _initialize(self):
         self.curr_state = State.MENU
         self.active_task = get_top_task()
         self.active_tasks = get_top_tasks()
 
-
     def run(self):
-        run: bool = True
-        choice: Choice | None
-
-        self._initialize()
-
-        while run:
-            match self.curr_state:
-                case State.MENU:
-                    choice = self.menu_state()
-                case State.TASK:
-                    choice = self.task_state()
-                case State.TASKS:
-                    choice = self.tasks_state()
-                case State.CREATE_TASK:
-                    choice = self.create_task_state()
-                case State.UPDATE_TASK:
-                    choice = self.create_task_state(self.active_task)
-                case State.DELETE_TASK:
-                    choice = self.delete_task_state(self.active_task)
-                case State.EXIT:
-                    print("Goodbye")
-                    sys.exit()
-
-            if choice is not None:
-                self._choice_to_state(choice)
+          self._initialize()
+          while self.curr_state != State.EXIT:
+              choice = self._state_handlers[self.curr_state]()
+              if choice is not None:
+                  self._set_state(CHOICE_TO_STATE[choice])
+          print("Goodbye")
+          sys.exit()
 
     def menu_state(self) -> Choice | None:
         clear_screen()
@@ -121,23 +112,6 @@ class StateMachine:
             print_error(f"Priority was null")
             return None
         return Task(new_id, new_name, new_desc, new_deadline, new_prio)
-
-    def _choice_to_state(self, choice: Choice):
-        match choice:
-            case Choice.DELETE_TASK:
-                self._set_state(State.DELETE_TASK)
-            case Choice.SHOW_TASK:
-                self._set_state(State.TASK)
-            case Choice.CREATE_TASK:
-                self._set_state(State.CREATE_TASK)
-            case Choice.UPDATE_TASK:
-                self._set_state(State.UPDATE_TASK)
-            case Choice.SHOW_TOP_THREE:
-                self._set_state(State.TASKS)
-            case Choice.GO_TO_MENU:
-                self._set_state(State.MENU)
-            case Choice.EXIT:
-                self._set_state(State.EXIT)
 
     def _set_state(self, state: State | None):
         if state is None:
