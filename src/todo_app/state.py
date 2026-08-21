@@ -1,7 +1,8 @@
 import sys
-from .cli import print_task, print_tasks, print_error, print_choices, print_line, clear_screen
-from .storage import delete_task, get_top_task, get_top_tasks, add_task, update_task, get_size
+from typing import Callable
 from .prompts import *
+from .cli import * 
+from .storage import *
 from .enums import Choice, State
 from .models import Task
 from .mapping import TASKS_CHOICES, TASK_CHOICES, MENU_CHOICES, PRIO_MAPPING, select_choices, CHOICE_TO_STATE
