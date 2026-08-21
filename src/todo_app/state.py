@@ -1,69 +1,58 @@
-import datetime
 import sys
-from .cli import print_task, print_tasks, print_error, print_choices, print_line, clear_screen
-from .storage import delete_task, get_top_task, get_top_tasks, add_task, update_task, get_size
+from typing import Callable
+from .prompts import *
+from .cli import * 
+from .storage import *
 from .enums import Choice, State
 from .models import Task
-from .mapping import TASKS_CHOICES, TASK_CHOICES, MENU_CHOICES, PRIO_MAPPING, select_choices
+from .mapping import TASKS_CHOICES, TASK_CHOICES, MENU_CHOICES, PRIO_MAPPING, select_choices, CHOICE_TO_STATE
 
 class StateMachine:
     def __init__(self) -> None:
         self.curr_state: State = State.MENU
         self.active_task: Task | None = None
         self.active_tasks: list[Task] | None = []
+        self._state_handlers: dict[State, Callable[[], Choice | None]] = {
+            State.MENU: self.menu_state,
+            State.TASK: self.task_state,
+            State.TASKS: self.tasks_state,
+            State.CREATE_TASK: self.create_or_update_task_state,
+            State.UPDATE_TASK: lambda: self.create_or_update_task_state(self.active_task),
+            State.DELETE_TASK: lambda: self.delete_task_state(self.active_task)
+        }
 
     def _initialize(self):
         self.curr_state = State.MENU
-        self.active_task = get_top_task()
-        self.active_tasks = get_top_tasks()
-
+        self._reset_tasks()
 
     def run(self):
-        run: bool = True
-        choice: Choice | None
-
         self._initialize()
-
-        while run:
-            match self.curr_state:
-                case State.MENU:
-                    choice = self.menu_state()
-                case State.TASK:
-                    choice = self.task_state()
-                case State.TASKS:
-                    choice = self.tasks_state()
-                case State.CREATE_TASK:
-                    choice = self.create_task_state()
-                case State.UPDATE_TASK:
-                    choice = self.create_task_state(self.active_task)
-                case State.DELETE_TASK:
-                    choice = self.delete_task_state(self.active_task)
-                case State.EXIT:
-                    print("Goodbye")
-                    sys.exit()
-
+        while self.curr_state != State.EXIT:
+            choice = self._state_handlers[self.curr_state]()
             if choice is not None:
-                self._choice_to_state(choice)
+                self._set_state(CHOICE_TO_STATE[choice])
+            clear_screen()
+            print("Goodbye")
+            sys.exit()
 
     def menu_state(self) -> Choice | None:
         clear_screen()
         print("MENU")
         print_line()
-        choice = self._handle_choice(MENU_CHOICES)
+        choice = prompt_choices(MENU_CHOICES, print_choices)
         return choice
 
     def task_state(self) -> Choice | None:
+        self._reset_tasks()
         clear_screen()
         print("TASK")
         print_task(self.active_task)
-        self.active_task = get_top_task()
-        self.active_tasks = get_top_tasks()
         if self.active_task:
-            return self._handle_choice(TASK_CHOICES)
+            return prompt_choices(TASK_CHOICES, print_choices)
         else:
-            return self._handle_choice(select_choices("Go to menu"))
+            return prompt_choices(select_choices("Go to menu"), print_choices)
 
-    def create_task_state(self, task: Task | None = None) -> Choice | None:
+    def create_or_update_task_state(self, task: Task | None = None) -> Choice | None:
         clear_screen()
         if task:
             new_id = task.id
@@ -72,14 +61,10 @@ class StateMachine:
 
         new_task = self._create_task(new_id)
         if new_task is None:
-            return self._handle_choice(TASKS_CHOICES)
-        if task:
-            self.active_task = update_task(new_task)
-            self.active_tasks = get_top_tasks()
-        else:
-            self.active_task = add_task(new_task)
-            self.active_tasks = get_top_tasks()
-        return self._handle_choice(TASKS_CHOICES)
+            return prompt_choices(TASKS_CHOICES, print_choices)
+        add_task(new_task)
+        self._reset_tasks()
+        return prompt_choices(TASKS_CHOICES, print_choices)
 
     def delete_task_state(self, task: Task | None = None) -> Choice | None:
         clear_screen()
@@ -90,7 +75,7 @@ class StateMachine:
 
         self.active_task = task
         print_task(self.active_task)
-        confirm = self._confirm() 
+        confirm = ask_confirm() 
         if not confirm:
             print(f"Task was not deleted")
             return None
@@ -100,85 +85,32 @@ class StateMachine:
             return None
         else:
             clear_screen()
-            self.active_task = get_top_task()
-            self.active_tasks = get_top_tasks()
-            return self._handle_choice(TASKS_CHOICES)
+            self._reset_tasks()
+            return prompt_choices(TASKS_CHOICES, print_choices)
 
     def tasks_state(self) -> Choice | None:
-        if self.active_tasks == []:
-            self.active_tasks = get_top_tasks()
+        self._reset_tasks()
         clear_screen()
         print("TOP TASKS")
         print_tasks(self.active_tasks)
-        return self._handle_choice(TASKS_CHOICES)
+        return prompt_choices(TASKS_CHOICES, print_choices)
 
     def _create_task(self, new_id: int) -> Task | None:
         new_name = input("What is the name of your task?: ")
         new_desc = input("What is the task description?: ")
-        new_deadline = self._prompt_deadline()
-        new_prio = self._prompt_once(PRIO_MAPPING, print_choices)
+        new_deadline = prompt_deadline()
+        new_prio = prompt_choices(PRIO_MAPPING, print_choices)
         if new_prio is None:
             print_error(f"Priority was null")
             return None
         return Task(new_id, new_name, new_desc, new_deadline, new_prio)
 
-    def _choice_to_state(self, choice: Choice):
-        match choice:
-            case Choice.DELETE_TASK:
-                self._set_state(State.DELETE_TASK)
-            case Choice.SHOW_TASK:
-                self._set_state(State.TASK)
-            case Choice.CREATE_TASK:
-                self._set_state(State.CREATE_TASK)
-            case Choice.UPDATE_TASK:
-                self._set_state(State.UPDATE_TASK)
-            case Choice.SHOW_TOP_THREE:
-                self._set_state(State.TASKS)
-            case Choice.GO_TO_MENU:
-                self._set_state(State.MENU)
-            case Choice.EXIT:
-                self._set_state(State.EXIT)
-
     def _set_state(self, state: State | None):
         if state is None:
             return
-
         self.curr_state = state
 
-    def _prompt_once(self, options, print_fn): 
-        print_fn(options)
-        try:
-            selected = int(input("What do you want to do?: "))
-            options = list(options.values())
-            if 1 <= selected <= len(options):
-                return options[selected - 1]
-        except ValueError:
-            print_error("Choice is not an int, try again")
-
-    def _prompt_deadline(self) -> datetime.datetime:
-        while True:
-            raw = input("Deadline (YYYY-MM-DD): ")
-            try:
-                return datetime.datetime.strptime(raw, "%Y-%m-%d")
-            except ValueError:
-                print_error("That's not a valid date, try again")
-
-    def _confirm(self) -> bool:
-        while True:
-            try:
-                confirm = input("Are you sure? (Y/N): ").capitalize()
-                assert confirm in ("Y" or "N")
-                if confirm == "Y":
-                    return True
-                elif confirm == "N":
-                    return False
-            except AssertionError:
-                print_error("Please enter Y or N, try again")
-
-    def _handle_choice(self, choices: dict[str, Choice]) -> Choice | None:
-        choice = self._prompt_once(choices, print_choices)
-        if choice is None:
-            return None
-        self._choice_to_state(choice)
-        return choice
+    def _reset_tasks(self):
+        self.active_task = get_top_task()
+        self.active_tasks = get_top_tasks()
 

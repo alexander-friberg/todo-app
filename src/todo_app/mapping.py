@@ -1,4 +1,4 @@
-from .enums import Choice, Priority
+from .enums import Choice, Priority, State
 
 PRIO_MAPPING = {
     "Low": Priority.LOW,
@@ -12,8 +12,18 @@ FIELD_LABELS: dict[str, str] = {
     "priority": "Priority:",
 }
 
+CHOICE_TO_STATE: dict[Choice, State] = {
+  Choice.DELETE_TASK: State.DELETE_TASK,
+  Choice.SHOW_TASK: State.TASK,
+  Choice.CREATE_TASK: State.CREATE_TASK,
+  Choice.UPDATE_TASK: State.UPDATE_TASK,
+  Choice.SHOW_TOP_THREE: State.TASKS,
+  Choice.GO_TO_MENU: State.MENU,
+  Choice.EXIT: State.EXIT,
+}
+
 CHOICES: dict[str, Choice] = {
-    "Show task": Choice.SHOW_TASK,
+    "Show top task": Choice.SHOW_TASK,
     "Show top tasks": Choice.SHOW_TOP_THREE,
     "Create task": Choice.CREATE_TASK,
     "Update task": Choice.UPDATE_TASK,
@@ -25,6 +35,6 @@ CHOICES: dict[str, Choice] = {
 def select_choices(*labels: str) -> dict[str, Choice]:
     return {l: CHOICES[l] for l in labels}
 
-MENU_CHOICES = select_choices("Show task", "Show top tasks", "Create task", "Exit program")
+MENU_CHOICES = select_choices("Show top task", "Show top tasks", "Create task", "Exit program")
 TASK_CHOICES = select_choices("Update task", "Delete task", "Go to menu")
 TASKS_CHOICES = select_choices("Go to menu")
