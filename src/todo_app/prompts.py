@@ -1,15 +1,17 @@
 import datetime
 from .cli import print_error
+from typing import Any
 
-def prompt_choices(options, print_fn): 
-    print_fn(options)
-    try:
-        selected = int(input("What do you want to do?: "))
-        options = list(options.values())
-        if 1 <= selected <= len(options):
-            return options[selected - 1]
-    except ValueError:
-        print_error("Choice is not an int, try again")
+def prompt_choices(options: dict[Any, Any], print_fn): 
+    while True:
+        print_fn(options)
+        try:
+            selected = int(input("What do you want to do?: "))
+            new_options = list(options.values())
+            if 1 <= selected <= len(new_options):
+                return new_options[selected - 1]
+        except ValueError:
+            print_error("Choice is not an int, try again")
 
 def prompt_deadline() -> datetime.datetime:
     while True:
