@@ -31,9 +31,9 @@ class StateMachine:
             choice = self._state_handlers[self.curr_state]()
             if choice is not None:
                 self._set_state(CHOICE_TO_STATE[choice])
-            clear_screen()
-            print("Goodbye")
-            sys.exit()
+        clear_screen()
+        print("Goodbye")
+        sys.exit()
 
     def menu_state(self) -> Choice | None:
         clear_screen()
