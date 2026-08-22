@@ -11,11 +11,3 @@ class Task():
     deadline: datetime.datetime
     priority: Priority
 
-
-Task_DTO = {
-    "Description:" : str,
-    "Deadline: " : str,
-    "Priority: " : str
-}
-
-
