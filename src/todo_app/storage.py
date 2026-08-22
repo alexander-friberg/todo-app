@@ -9,15 +9,6 @@ from .cli import print_error
 
 FILE_NAME = "db.json"
 
-def load_task(task: Task) -> Task | None:
-    data = _get_data()
-    key = f"{task.id}"
-    try:
-        return _dict_to_task(key, data[key])
-    except KeyError:
-        print_error(f"No task with {task.id} found. Returning")
-        return None
-
 def get_top_tasks() -> list[Task] | None:
     data = _get_data()
     try:
@@ -45,14 +36,6 @@ def add_task(task: Task) -> Task | None:
             return task
     except OSError as e:
         print_error(f"Could not save task: {e}")
-        return None
-
-def update_task(task: Task) -> Task | None:
-    try:
-        updated_task = add_task(task)
-        return updated_task
-    except Exception as e:
-        print_error(f"Error: {e}")
         return None
 
 def delete_task(task: Task) -> Task | None:
